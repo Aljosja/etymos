@@ -11,17 +11,31 @@ iPhone: **Deel**, dan **Zet op beginscherm**. Bekeken woorden werken daarna ook 
 
 ## Data
 
-De woordgegevens komen uit de Engelstalige Wiktionary, via de Dutch-export van
-[Kaikki.org](https://kaikki.org/dictionary/Dutch/) (wiktextract). Betekenissen en toelichtingen zijn daarom Engels.
+De woordgegevens komen uit de Engelstalige Wiktionary, via de ruwe wiktextract-export
+van [Kaikki.org](https://kaikki.org/dictionary/rawdata.html). Het losse bestand voor Dutch is daar afgeschreven, dus het
+script haalt de Nederlandse woorden uit de complete export. Betekenissen en toelichtingen zijn daarom Engels.
 
 <!-- cijfers -->
-_Cijfers volgen zodra de data gebouwd is met `npm run data`._
+| | |
+|---|---|
+| Nederlandse woorden | 72.080 |
+| waarvan spellingen met meer dan één herkomst | 1.510 |
+| met herkomst (tekst of keten) | 59.616 (83%) |
+| met klikbare herkomstketen | 50.398 (70%) |
+| gemiddelde ketendiepte | 1,3 |
+| waarvan woorden die op een oudere of andere taal teruggaan | 21.070, gemiddelde diepte 1,71 |
+| diepste keten | 10 (check) |
+| woorden uit andere talen | 41.029 |
+| talen | 308 |
+| omvang | 1177 bestanden, 22,6 MB, grootste 280 kB |
+
+Bronbestand: `https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz`, versie van Fri, 30 Oct 2026 20:48:24 GMT.
 <!-- /cijfers -->
 
 Opnieuw bouwen (Node 22 of hoger, geen dependencies):
 
 ```sh
-npm run data                          # zoekt en downloadt de actuele JSONL naar raw/ en vult docs/data
+npm run data                          # downloadt de actuele export (ca. 3 GB) naar raw/ en vult docs/data
 npm run data -- --in pad/naar.jsonl   # of met een lokaal bestand
 npm run stamp                         # nieuwe versie voor de service worker
 ```
