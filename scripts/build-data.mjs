@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Bouwt de statische data van Woordweb uit de Nederlandse wiktextract-export van Kaikki.org.
 //
-//   node scripts/build-data.mjs                 zoekt en downloadt de actuele JSONL (naar raw/, staat in .gitignore)
+//   node scripts/build-data.mjs                 zoekt en downloadt de actuele ruwe export (naar raw/, staat in .gitignore)
 //   node scripts/build-data.mjs --in pad.jsonl  gebruikt een lokaal bestand (.jsonl of .jsonl.gz)
 //   node scripts/build-data.mjs --out map       schrijft ergens anders heen dan docs/data
 import fs from 'node:fs';
@@ -12,46 +12,78 @@ import readline from 'node:readline';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { parseEtymology, depthOf, fold, normKey } from './etymology.mjs';
+import { treeTerms, parseEtymology, depthOf, fold, normKey } from './etymology.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const opt = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
 const OUT = path.resolve(opt('out', path.join(ROOT, 'docs/data')));
-const PAGE = 'https://kaikki.org/dictionary/Dutch/';
+const PAGE = 'https://kaikki.org/dictionary/rawdata.html';
 const SHARD_MAX = 180_000;  // tekens per shard met Nederlandse woorden
 const BUCKETS = 256;        // shards met voorouders
 const CAP = { kids: 60, all: 150, cogs: 60, down: 60, sibs: 8, text: 1400, gloss: 160, glosses: 4 };
 
 /* ------------------------------------------------------------------ bron */
 
+// De losse export per taal (kaikki.org-dictionary-Dutch.jsonl) is door Kaikki.org afgeschreven. We nemen daarom de
+// ruwe export van de hele Engelstalige Wiktionary (gz, ca. 3 GB) en bewaren alleen de Nederlandse regels.
 async function findSource() {
   const res = await fetch(PAGE);
   if (!res.ok) throw new Error(`${PAGE} gaf status ${res.status}`);
-  const html = await res.text();
-  const links = [...html.matchAll(/href="([^"]+\.jsonl(?:\.gz)?)"/g)].map((m) => new URL(m[1], PAGE).href);
-  console.log('JSONL-links op de pagina:\n  ' + links.join('\n  '));
-  // Het complete bestand voor Dutch, niet de losse bestanden per woordsoort of zintuig.
-  const full = links.filter((l) => /Dutch\.jsonl(\.gz)?$/.test(l));
-  const pick = full.find((l) => l.endsWith('.gz')) || full[0];
-  if (!pick) throw new Error('Geen JSONL-download van Dutch gevonden; geef er een mee met --in');
+  const links = [...(await res.text()).matchAll(/href="([^"]+\.jsonl\.gz)"/g)].map((m) => new URL(m[1], PAGE).href);
+  const pick = links.find((l) => /\/raw-wiktextract-data\.jsonl\.gz$/.test(l));
+  if (!pick) throw new Error('Geen ruwe wiktextract-export gevonden; geef een bestand mee met --in');
   return pick;
+}
+
+async function download(url, file) {
+  const res = await fetch(url, { method: 'HEAD' });
+  if (!res.ok) throw new Error(`${url} gaf status ${res.status}`);
+  const size = +res.headers.get('content-length'), modified = res.headers.get('last-modified');
+  if (!fs.existsSync(file) || fs.statSync(file).size !== size) {
+    console.log(`Downloaden: ${url} (${(size / 1e9).toFixed(1)} GB)`);
+    await pipeline(Readable.fromWeb((await fetch(url)).body), fs.createWriteStream(file));
+    if (fs.statSync(file).size !== size) throw new Error('Download onvolledig; start opnieuw');
+  }
+  return modified;
+}
+
+/** Houdt alleen Nederlandse lemma's over. Werkt op bytes: 25 GB als tekst inlezen zou veel trager zijn. */
+async function filterDutch(gz, out) {
+  const want = Buffer.from('"lang_code": "nl"'), tmp = out + '.tmp', w = fs.createWriteStream(tmp);
+  let rest = Buffer.alloc(0), n = 0;
+  const line = (b) => { if (b.includes(want) && JSON.parse(b).lang_code === 'nl') { n++; w.write(b); w.write('\n'); } };
+  for await (const chunk of fs.createReadStream(gz, { highWaterMark: 1 << 20 }).pipe(zlib.createGunzip({ chunkSize: 1 << 22 }))) {
+    const buf = rest.length ? Buffer.concat([rest, chunk]) : chunk;
+    const end = buf.lastIndexOf(10);
+    if (end >= 0) {
+      // Zoek eerst de treffer en pas dan de regel eromheen.
+      for (let at = buf.indexOf(want); at >= 0 && at < end;) {
+        const from = buf.lastIndexOf(10, at) + 1, to = buf.indexOf(10, at);
+        line(buf.subarray(from, to)); at = buf.indexOf(want, to);
+      }
+    }
+    rest = Buffer.from(buf.subarray(end + 1));
+    if (w.writableNeedDrain) await new Promise((r) => w.once('drain', r));
+  }
+  if (rest.length) line(rest);
+  await new Promise((r) => w.end(r));
+  fs.renameSync(tmp, out);
+  console.log(`${n} Nederlandse regels bewaard`);
 }
 
 async function source() {
   const given = opt('in');
   if (given) return { file: given, url: null };
-  const url = opt('url') || await findSource();
-  const file = path.join(ROOT, 'raw', path.basename(new URL(url).pathname));
-  const done = file + '.ok';
-  if (!fs.existsSync(done)) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    console.log('Downloaden:', url);
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${url} gaf status ${res.status}`);
-    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(file));
-    fs.writeFileSync(done, JSON.stringify({ url, modified: res.headers.get('last-modified') }));
-  }
-  return { file, ...JSON.parse(fs.readFileSync(done, 'utf8')) };
+  const dir = path.join(ROOT, 'raw'), out = path.join(dir, 'dutch.jsonl'), info = path.join(dir, 'dutch.json');
+  fs.mkdirSync(dir, { recursive: true });
+  const url = await findSource(), gz = path.join(dir, path.basename(url));
+  const known = fs.existsSync(out) && fs.existsSync(info) ? JSON.parse(fs.readFileSync(info, 'utf8')) : null;
+  const latest = (await fetch(url, { method: 'HEAD' })).headers.get('last-modified');
+  if (known?.modified === latest) return { file: out, ...known };
+  const modified = await download(url, gz);
+  await filterDutch(gz, out);
+  fs.writeFileSync(info, JSON.stringify({ url, modified }));
+  return { file: out, url, modified };
 }
 
 function lines(file) {
@@ -62,6 +94,7 @@ function lines(file) {
 /* ------------------------------------------------------------------ inlezen */
 
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s);
+const learnNames = (terms) => { for (const x of terms || []) { if (x.lang && x.lang_name) bump(langNames.get(x.lang) || langNames.set(x.lang, new Map()).get(x.lang), x.lang_name); for (const g of x.children || []) learnNames(g.terms); } };
 const bump = (map, k, v = 1) => map.set(k, (map.get(k) || 0) + v);
 const top = (map) => { let best = '', n = -1; for (const [k, v] of map) if (v > n) { best = k; n = v; } return best; };
 
@@ -95,9 +128,11 @@ for await (const line of lines(file)) {
   const same = g.pos.find((p) => p[0] === e.pos);
   if (same) same[1].push(...glosses.filter((x) => !same[1].includes(x)));
   else g.pos.push([e.pos || '', glosses]);
-  if (!g.text && e.etymology_text) { g.text = e.etymology_text; g.templates = e.etymology_templates || []; }
+  const ety = /^See the etymology of the corresponding lemma/.test(e.etymology_text || '') ? '' : (e.etymology_text || '').replace(/^Etymology tree\n[\s\S]*?\nDutch [^\n]*\n?/, '').trim();
+  if (!g.text && ety) { g.text = ety; g.templates = e.etymology_templates || []; }
   else if (!g.templates.length && e.etymology_templates) g.templates = e.etymology_templates;
   for (const list of [e.derived, ...(e.senses || []).map((s) => s.derived)]) for (const d of list || []) if (d.word) g.derived.add(d.word);
+  for (const t of e.etymology_templates || []) if (/^ety(mon)?$/.test(t.name)) learnNames(treeTerms(t.expansion || ''));
   for (const t of e.etymology_templates || []) if (/^cog|^der$|^inh$|^bor$/.test(t.name) && t.expansion) {
     const m = /^((?:[A-Z][\p{L}-]*\s)+)/u.exec(t.expansion);
     const code = /^cog/.test(t.name) ? t.args?.['1'] : t.args?.['2'];
@@ -229,7 +264,7 @@ const hash = (s) => { let h = 2166136261; for (const c of new TextEncoder().enco
 const files = new Map();
 const put = (name, obj) => files.set(name, typeof obj === 'string' ? obj : JSON.stringify(obj));
 
-const stats = { words: words.size, spellings: homs.size, homographs: [...homs.values()].filter((k) => k.length > 1).length, withOrigin: 0, withChain: 0, withText: 0, linkedOnly: 0, depthSum: 0, depthMax: 0, deepest: '', relations: {}, foreign: foreign.size, languages: 0 };
+const stats = { words: words.size, spellings: homs.size, homographs: [...homs.values()].filter((k) => k.length > 1).length, withOrigin: 0, withChain: 0, withText: 0, linkedOnly: 0, depthSum: 0, abroad: 0, abroadSum: 0, depthMax: 0, deepest: '', relations: {}, foreign: foreign.size, languages: 0 };
 
 const dutch = new Map(); // gevouwen spelling -> {spelling-sleutel: record}
 for (const w of words.values()) {
@@ -238,7 +273,7 @@ for (const w of words.values()) {
   if (w.steps.length) {
     r.c = w.steps.map((s) => { const x = [s.rel, s.id, s.parent, cut(s.gloss, 80), s.tr]; while (!x.at(-1) && x.length > 3) x.pop(); return x; });
     stats.withChain++;
-    const d = depthOf(w.steps); stats.depthSum += d; if (d > stats.depthMax) { stats.depthMax = d; stats.deepest = w.word; }
+    const d = depthOf(w.steps); stats.depthSum += d; if (w.steps.some((s) => s.lang !== 'nl' && !s.part)) { stats.abroad++; stats.abroadSum += d; } if (d > stats.depthMax) { stats.depthMax = d; stats.deepest = w.word; }
   } else if (w.via) { r.v = w.via; stats.linkedOnly++; }
   if (w.text || w.steps.length) stats.withOrigin++;
   if (w.cogs.length) r.k = w.cogs.map((c) => { const x = [c.rel, c.id, cut(c.gloss, 80), c.tr]; while (!x.at(-1) && x.length > 2) x.pop(); return x; });
@@ -249,7 +284,7 @@ for (const w of words.values()) {
   const sibs = [], seen = new Set([w.key, ...w.steps.map((s) => s.id), ...(ds?.keys() || [])]);
   w.steps.forEach((s, i) => {
     if (s.lang === 'nl' || s.part || /^\*?-|-$/.test(s.term) || sibs.length >= CAP.sibs) return;
-    for (const k of [...foreign.get(s.id).all.keys()].filter((k) => !seen.has(k)).sort(byWeight).slice(0, 4)) if (sibs.length < CAP.sibs) { seen.add(k); sibs.push([i, k]); }
+    for (const k of [...foreign.get(s.id).all.keys()].filter((k) => !seen.has(k) && !/^nl:\P{Ll}/u.test(k)).sort(byWeight).slice(0, 4)) if (sibs.length < CAP.sibs) { seen.add(k); sibs.push([i, k]); }
   });
   if (sibs.length) r.s = sibs;
   if (w.alt && w.alt !== w.word) r.a = homs.has(w.alt) ? homs.get(w.alt)[0] : 'nl:' + w.alt;
@@ -258,7 +293,8 @@ for (const w of words.values()) {
 }
 stats.languages = new Set([...foreign.keys()].map((k) => k.slice(0, k.indexOf(':')))).size;
 stats.avgDepth = +(stats.depthSum / Math.max(1, stats.withChain)).toFixed(2);
-delete stats.depthSum;
+stats.avgDepthAbroad = +(stats.abroadSum / Math.max(1, stats.abroad)).toFixed(2);
+delete stats.depthSum; delete stats.abroadSum;
 
 // Shards op beginletters: een te grote shard wordt per volgende letter opgedeeld.
 const prefixes = [];
@@ -329,7 +365,7 @@ console.log(`${files.size} bestanden, ${(total / 1e6).toFixed(1)} MB, grootste $
 if (OUT === path.join(ROOT, 'docs/data') && url) {
   const f = (n) => Number(n).toLocaleString('nl-NL'), readme = path.join(ROOT, 'README.md');
   const pct = (n) => `${f(n)} (${((n / stats.words) * 100).toFixed(0)}%)`;
-  const table = [['Nederlandse woorden', f(stats.words)], ['waarvan spellingen met meer dan één herkomst', f(stats.homographs)], ['met herkomst (tekst of keten)', pct(stats.withOrigin)], ['met klikbare herkomstketen', pct(stats.withChain)], ['gemiddelde ketendiepte', f(stats.avgDepth)], ['diepste keten', `${stats.depthMax} (${stats.deepest})`], ['woorden uit andere talen', f(stats.foreign)], ['talen', f(stats.languages)], ['omvang', `${files.size} bestanden, ${f((total / 1e6).toFixed(1))} MB, grootste ${f(Math.round(biggest[1] / 1e3))} kB`]];
+  const table = [['Nederlandse woorden', f(stats.words)], ['waarvan spellingen met meer dan één herkomst', f(stats.homographs)], ['met herkomst (tekst of keten)', pct(stats.withOrigin)], ['met klikbare herkomstketen', pct(stats.withChain)], ['gemiddelde ketendiepte', f(stats.avgDepth)], ['waarvan woorden die op een oudere of andere taal teruggaan', `${f(stats.abroad)}, gemiddelde diepte ${f(stats.avgDepthAbroad)}`], ['diepste keten', `${stats.depthMax} (${stats.deepest})`], ['woorden uit andere talen', f(stats.foreign)], ['talen', f(stats.languages)], ['omvang', `${files.size} bestanden, ${f((total / 1e6).toFixed(1))} MB, grootste ${f(Math.round(biggest[1] / 1e3))} kB`]];
   const block = `<!-- cijfers -->\n| | |\n|---|---|\n${table.map((r) => `| ${r[0]} | ${r[1]} |`).join('\n')}\n\nBronbestand: \`${url}\`${modified ? `, versie van ${modified}` : ''}.\n<!-- /cijfers -->`;
   fs.writeFileSync(readme, fs.readFileSync(readme, 'utf8').replace(/<!-- cijfers -->[\s\S]*<!-- \/cijfers -->/, () => block));
 }

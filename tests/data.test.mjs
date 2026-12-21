@@ -30,6 +30,13 @@ test('opschonen', () => {
   assert.equal(normKey('la', 'vīnum'), normKey('la', 'vinum'));
   assert.equal(fold('Één'), 'een');
 });
+test('stamboom in ety, invloed en losse betekenis', () => {
+  const tree = '[x]] from", "terms" : [ { "term" : "dialecte", "lang" : "frm", "children" : [ { "keyword" : "borrowed", "terms" : [ { "term" : "dialectus", "lang" : "la", "children" : [ ] } ] } ] } ] , "a" : 1';
+  const p = parseEtymology({ word: 'dialect', etymology_templates: [{ name: 'ety', args: { 1: 'nl', 2: ':bor', 3: 'frm:dialecte' }, expansion: tree }] });
+  assert.deepEqual(flat(p), ['bor frm:dialecte -1', 'bor la:dialectus 0']);
+  const q = parseEtymology({ word: 'x', etymology_text: 'From Middle Dutch a. Conflated with French b.', etymology_templates: [{ name: 'inh', args: { 1: 'nl', 2: 'dum', 3: 'a<t:p,q>' }, expansion: 'Middle Dutch a' }, { name: 'der', args: { 1: 'nl', 2: 'fr', 3: 'b' }, expansion: 'French b' }] });
+  assert.deepEqual(flat(q), ['inh dum:a -1']); assert.equal(q.cogs[0].rel, 'inf');
+});
 test('volledige build', () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-'));
   execFileSync('node', [here + '/../scripts/build-data.mjs', '--in', here + '/fixtures/sample.jsonl', '--out', out]);

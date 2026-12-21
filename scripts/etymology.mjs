@@ -31,7 +31,7 @@ const LANG_ALIAS = {
   'grc-koi': 'grc', 'grc-att': 'grc', 'grc-ion': 'grc', 'grc-dor': 'grc', 'grc-aeo': 'grc', 'grc-epc': 'grc', gkm: 'grc',
   'fro-nor': 'fro', 'fro-pic': 'fro', 'roa-ono': 'fro', xno: 'fro', 'fra-nor': 'fr', frc: 'fr', 'fr-CA': 'fr', 'fr-BE': 'fr',
   'en-US': 'en', 'en-GB': 'en', 'en-NNN': 'en', 'nl-BE': 'nl', 'nl-NL': 'nl', 'de-AT': 'de', 'de-CH': 'de',
-  'nds-nl': 'nds', 'nds-de': 'nds', 'gmw-msc': 'sco', 'odt-w': 'odt', 'ine-pro-x': 'ine-pro', no: 'nb', 'frk-pro': 'frk'
+  'nds-nl': 'nds', 'nds-de': 'nds', 'gmw-msc': 'sco', 'odt-w': 'odt', 'ine-pro-x': 'ine-pro', no: 'nb', 'mul-tax': 'mul', 'oc-pro': 'pro', 'es-MX': 'es', 'fa-ira': 'fa', 'ms-cla': 'ms', 'frk-pro': 'frk'
 };
 export const canonLang = (l) => LANG_ALIAS[l] || l;
 
@@ -40,11 +40,36 @@ export function cleanTerm(raw) {
   let s = String(raw ?? '');
   const mod = {};
   s = s.replace(/<(t|tr|id|alt|lit|q|qq|g|pos|ts|sc|l|ll|a|aa|ref|cap|nocap)(?::([^<>]*))?>/g, (_, k, v) => ((mod[k] = v || ''), ''));
-  s = s.replace(/<[^>]*>/g, '');
+  s = s.replace(/<[^>]*>/g, '').replace(/[<>]/g, '');
   s = s.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'{2,}/g, '').replace(/&nbsp;/g, ' ');
   s = s.replace(/#.*$/, '').split('//')[0].replace(/^[:^]/, '').trim();
   return { term: s === '-' ? '' : s, mod };
 }
+
+/** Splitst "a,b" maar niet binnen <...> of bij een komma met spatie. */
+export function splitTerms(raw) {
+  const out = ['']; let depth = 0; const s = String(raw ?? '');
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '<') depth++; else if (s[i] === '>') depth--;
+    if (s[i] === ',' && depth <= 0 && s[i + 1] !== ' ') out.push(''); else out[out.length - 1] += s[i];
+  }
+  return out;
+}
+
+/** De sjablonen ety/etymon geven soms een complete stamboom als JSON mee in hun expansie. */
+export function treeTerms(expansion) {
+  const at = expansion.indexOf('"terms" : [');
+  if (at < 0) return null;
+  const from = expansion.indexOf('[', at); let depth = 0, str = false;
+  for (let i = from; i < expansion.length; i++) {
+    const c = expansion[i];
+    if (str) { if (c === '\\') i++; else if (c === '"') str = false; }
+    else if (c === '"') str = true; else if (c === '[' || c === '{') depth++;
+    else if ((c === ']' || c === '}') && --depth === 0) { try { return JSON.parse(expansion.slice(from, i + 1)); } catch { return null; } }
+  }
+  return null;
+}
+const TREE_REL = { inherited: 'inh', borrowed: 'bor', 'learned borrowing': 'lbor', 'learned borrowed': 'lbor', calque: 'cal', 'semantic loan': 'sl' };
 
 const MARKS = /[\u0304\u0306]/g; // lengtetekens
 const CIRC = /[\u0304\u0306\u0302\u0301]/g;
@@ -68,7 +93,9 @@ function translitOf(t, term, mod) {
 }
 
 const FROMISH = /\b(from|via|through|of|whence|based on|formed (?:from|on)|variant of|diminutive|past participle)\b|[<←]/i;
-const SIDEWAYS = /\b(influenc|conflat|contaminat|reinforc|merged with|blend(?:ed)? with|in the (?:sense|meaning)|displac|replac)/i;
+const INFLUENCE = /\b(influenc|conflat|contaminat|reinforc|merged with|blend(?:ed)? with)/i; // wel familie, geen voorouder
+const SIDEWAYS = /\b(senses?\b|in the meaning|displac|replac|alternative(?:ly)?\b|doublet)/i;
+const UNRELATED = /\b(unrelated|not related|not from|displac\w*|replac\w*)\b[^.]*$/i;
 
 /** @returns {{steps: object[], cogs: object[]}} */
 export function parseEtymology(entry) {
@@ -90,8 +117,36 @@ export function parseEtymology(entry) {
     return steps.length - 1;
   };
 
-  for (const t of entry.etymology_templates || []) {
-    const a = t.args || {};
+  const cogAdd = (rel, code, raw, gloss, t) => {
+    const l = canonLang(code);
+    for (const one of splitTerms(raw || '')) {
+      const { term, mod } = cleanTerm(one);
+      if (!term || !l || term.length > 60) continue;
+      const word = l.endsWith('-pro') && !term.startsWith('*') ? '*' + term : term, key = normKey(l, word);
+      if (key === selfKey || cogs.some((c) => c.key === key)) continue;
+      cogs.push({ rel, lang: l, term: word, key, gloss: cleanTerm(mod.t || gloss || '').term, tr: translitOf(t, word, mod), parent: -1 });
+    }
+  };
+  const fromTree = (terms, rel, parent, level) => {
+    for (const x of terms.slice(0, 3)) {
+      if (!x.term || !x.lang) continue;
+      const n = steps.length, i = add(rel, x.lang, x.term, x.gloss || '', parent, { args: {}, expansion: '' });
+      if (i < 0) continue;
+      if (parent === -1 && tip < 0) tip = i;
+      if ((i !== n && steps[i].part) || level > 8 || /-$|^\*?-/.test(x.term)) continue;
+      for (const g of (x.children || []).slice(0, 1)) {
+        if (!g.terms || /influence/.test(g.keyword || '')) continue;
+        if (g.is_group || g.keyword === 'affix') { for (const p of g.terms) if (p.term) { const m = steps.length, k = add(g.terms.some((q) => /-$|^\*?-/.test(q.term || '')) ? 'aff' : 'comp', p.lang, p.term, p.gloss || '', i, { args: {}, expansion: '' }); if (k === m) steps[k].part = true; } }
+        else fromTree(g.terms, TREE_REL[g.keyword] || 'der', i, level + 1);
+      }
+    }
+  };
+
+  // De stambomen van ety/etymon komen als laatste: ze vullen de keten uit de gewone sjablonen aan.
+  const isTree = (t) => t.name === 'ety' || t.name === 'etymon', all = entry.etymology_templates || [];
+  for (const t of [...all.filter((t) => !isTree(t)), ...all.filter(isTree)]) {
+    let a = t.args || {};
+    if (String(a['1']).startsWith('+')) a = Object.fromEntries(Object.entries(a).filter(([k]) => k !== '1').map(([k, v]) => [/^\d+$/.test(k) ? String(k - 1) : k, v])); // {{surf|+af|nl|...}}
     const exp = t.expansion || '';
     let conn = '';
     const at = exp ? text.indexOf(exp, cursor) : -1;
@@ -103,6 +158,8 @@ export function parseEtymology(entry) {
       if (!raw) continue;
       const gloss = a['5'] || a.t || a.gloss || '';
       const lang = canonLang(String(a['2'] || '').split(',')[0]);
+      if (UNRELATED.test(conn)) continue;
+      if (INFLUENCE.test(conn)) { cogAdd('inf', lang, raw, gloss, t); continue; }
       const prev = steps[tip];
       let parent = tip;
       if (prev) {
@@ -111,7 +168,7 @@ export function parseEtymology(entry) {
         else if (SIDEWAYS.test(conn)) parent = -1;
       }
       let first = -1;
-      for (const one of String(raw).split(/,(?!\s)/)) {
+      for (const one of splitTerms(raw)) {
         const i = add(rel, lang, one, gloss, parent, t);
         if (first < 0) first = i;
       }
@@ -120,15 +177,7 @@ export function parseEtymology(entry) {
       const rel = COG[t.name];
       for (const lang of String(a['1'] || '').split(',')) {
         const terms = rel === 'dbl' ? Object.keys(a).filter((k) => /^\d+$/.test(k) && +k > 1).map((k) => a[k]) : [a['2'] || a['3']];
-        for (const raw of terms) for (const one of String(raw || '').split(/,(?!\s)/)) {
-          const { term, mod } = cleanTerm(one);
-          const l = canonLang(lang);
-          if (!term || !l) continue;
-          const word = l.endsWith('-pro') && !term.startsWith('*') ? '*' + term : term;
-          const key = normKey(l, word);
-          if (key === selfKey || cogs.some((c) => c.key === key)) continue;
-          cogs.push({ rel, lang: l, term: word, key, gloss: cleanTerm(mod.t || a['4'] || a.t || '').term, tr: translitOf(t, word, mod), parent: -1 });
-        }
+        for (const raw of terms) cogAdd(rel, lang, raw, a['4'] || a.t, t);
       }
     } else if (PARTS[t.name]) {
       const kind = PARTS[t.name];
@@ -161,22 +210,34 @@ export function parseEtymology(entry) {
     } else if (t.name === 'root' || t.name === 'PIE root') {
       const lang = t.name === 'root' ? a['2'] : 'ine-pro';
       const raw = t.name === 'root' ? a['3'] : a['2'];
-      if (raw && steps.length) {
+      if (raw && steps.length) { // de wortel zelf wordt vaak niet in de tekst genoemd
         let end = -1; // hang de wortel aan het oudste punt van de hoofdketen
         steps.forEach((s, i) => { if (!s.part) end = i; });
-        if (end >= 0 && steps[end].lang !== 'ine-pro') add('root', lang, raw, '', end, t);
+        if (end >= 0) add('root', lang, raw, '', end, t);
       }
     } else if (t.name === 'etymon' || t.name === 'ety') {
+      const head = String(a['2'] || '').slice(1).replace(/<.*$/, ''), tree = REL[head] && treeTerms(exp);
+      if (tree?.[0]?.term) {
+        // De expansie is soms vooraan afgekapt. Begint de boom dieper, gebruik hem dan alleen als de tekst dat woord noemt.
+        const { lang: tl, term: tt } = tree[0], arg = String(a['3'] || ''), cut = arg.indexOf(':');
+        const top = normKey(canonLang(arg.slice(0, cut)), cleanTerm(arg.slice(cut + 1)).term) === normKey(canonLang(tl), tt);
+        if (top) { fromTree(tree, REL[head], -1, 0); continue; }
+        if (text.includes(tt)) { const i = add(REL[head], arg.slice(0, cut), arg.slice(cut + 1), '', -1, { args: {}, expansion: '' }); fromTree(tree, 'der', i, 0); continue; }
+      }
       let rel = 'der', group = [];
       const flush = () => {
         if (!group.length) return;
+        if (rel === 'inf') { for (const g of group) cogAdd('inf', g.lang, g.raw, '', t); group = []; return; }
         const isParts = group.length > 1 || rel === 'af';
-        group.forEach((g) => { const n = steps.length; const i = add(isParts ? (group.some((x) => /^\*?-|-$/.test(cleanTerm(x.raw).term)) ? 'aff' : 'comp') : rel, g.lang, g.raw, '', -1, t); if (!isParts && i >= 0) tip = i; else if (i === n) steps[i].part = true; });
+        group.forEach((g) => { const n = steps.length; const i = add(isParts ? (group.some((x) => /^\*?-|-$/.test(cleanTerm(x.raw).term)) ? 'aff' : 'comp') : rel, g.lang, g.raw, '', -1, t); if (!isParts && i >= 0) {
+          tip = i; // <ety:inh<odt:x<ety:...>>> zet de volgende stappen genest in hetzelfde argument
+          for (const m of String(g.raw).matchAll(/<ety:([a-z]+)<([a-z-]+):([^<>]+)/g)) { const j = add(REL[m[1]] || 'der', m[2], m[3], '', tip, t); if (j >= 0) tip = j; }
+        } else if (i === n) steps[i].part = true; });
         group = [];
       };
       for (const k of Object.keys(a).filter((x) => /^\d+$/.test(x) && +x > 1).sort((x, y) => x - y)) {
         const v = String(a[k]);
-        if (v.startsWith(':')) { flush(); const c = v.slice(1).replace(/<.*$/, ''); rel = REL[c] || (PARTS[c] ? 'af' : SINGLE[c] || 'der'); continue; }
+        if (v.startsWith(':')) { flush(); const c = v.slice(1).replace(/<.*$/, ''); rel = REL[c] || (PARTS[c] || c === 'afeq' ? 'af' : c === 'influence' ? 'inf' : SINGLE[c] || 'der'); continue; }
         const m = /^([a-z]{2,3}(?:-[a-z]{3})*):(.+)$/.exec(v);
         if (/^[a-z-]+>/.test(v)) continue;
         group.push(m ? { lang: m[1], raw: m[2] } : { lang: 'nl', raw: v });

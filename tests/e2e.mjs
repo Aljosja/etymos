@@ -123,7 +123,7 @@ const pwa = check('PWA: installeerbaar, offline, installeerknop', async () => {
 });
 
 const rm = check('verminderde beweging en donker', async () => {
-  const t = await open({ reducedMotion: 'reduce', colorScheme: 'dark' }, '#/nl/huis'); await wait(700);
+  const t = await open({ reducedMotion: 'reduce', colorScheme: 'dark' }, '#/nl/huis'); await t.calm(); await wait(300);
   const a = await t.at('nl:huis'); await wait(300); const b = await t.at('nl:huis'); assert.deepEqual(a, b, 'staat stil');
   await t.page.screenshot({ path: OUT + '11-donker.png' }); await t.ctx.close();
 });
