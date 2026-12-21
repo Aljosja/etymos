@@ -1,0 +1,7 @@
+raw/
+node_modules/
+test-output/
+*.jsonl
+*.jsonl.gz
+!tests/fixtures/*.jsonl
+.DS_Store

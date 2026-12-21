@@ -1,0 +1,13 @@
+{
+  "name": "woordweb",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "node --max-old-space-size=6000 scripts/build-data.mjs",
+    "stamp": "node scripts/stamp.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "node tests/e2e.mjs"
+  }
+}
