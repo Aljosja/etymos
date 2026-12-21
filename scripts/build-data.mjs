@@ -324,3 +324,12 @@ for (const [name, body] of files) {
 if (biggest[1] > 5e6) throw new Error(`${biggest[0]} is groter dan 5 MB`);
 console.log(JSON.stringify(stats, null, 1));
 console.log(`${files.size} bestanden, ${(total / 1e6).toFixed(1)} MB, grootste ${biggest[0]} (${(biggest[1] / 1e3).toFixed(0)} kB), afgeleid via lijst: ${linked}, versie ${version}`);
+
+// Werk de cijfers in de README bij (alleen bij een echte build naar docs/data).
+if (OUT === path.join(ROOT, 'docs/data') && url) {
+  const f = (n) => Number(n).toLocaleString('nl-NL'), readme = path.join(ROOT, 'README.md');
+  const pct = (n) => `${f(n)} (${((n / stats.words) * 100).toFixed(0)}%)`;
+  const table = [['Nederlandse woorden', f(stats.words)], ['waarvan spellingen met meer dan één herkomst', f(stats.homographs)], ['met herkomst (tekst of keten)', pct(stats.withOrigin)], ['met klikbare herkomstketen', pct(stats.withChain)], ['gemiddelde ketendiepte', f(stats.avgDepth)], ['diepste keten', `${stats.depthMax} (${stats.deepest})`], ['woorden uit andere talen', f(stats.foreign)], ['talen', f(stats.languages)], ['omvang', `${files.size} bestanden, ${f((total / 1e6).toFixed(1))} MB, grootste ${f(Math.round(biggest[1] / 1e3))} kB`]];
+  const block = `<!-- cijfers -->\n| | |\n|---|---|\n${table.map((r) => `| ${r[0]} | ${r[1]} |`).join('\n')}\n\nBronbestand: \`${url}\`${modified ? `, versie van ${modified}` : ''}.\n<!-- /cijfers -->`;
+  fs.writeFileSync(readme, fs.readFileSync(readme, 'utf8').replace(/<!-- cijfers -->[\s\S]*<!-- \/cijfers -->/, () => block));
+}
