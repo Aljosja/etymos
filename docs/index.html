@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Woordweb: herkomst van Nederlandse woorden</title>
+<meta name="description" content="Verken waar Nederlandse woorden vandaan komen, als een web van draden dat je kunt aanraken.">
+<meta name="theme-color" content="#F9E6DE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#26101F" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Woordweb">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preload" href="fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<script>try{const t=localStorage.getItem('woordweb.thema');if(t)document.documentElement.dataset.thema=t}catch{}</script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div id="linnen" aria-hidden="true"></div>
+<canvas id="web" role="img" aria-label="Web van woorden. Alle woorden staan ook als knoppen in het detailpaneel."></canvas>
+
+<header id="balk">
+  <button id="thuis" class="rond" type="button" aria-label="Naar het begin">
+    <svg viewBox="70 118 372 286" width="34" height="27" aria-hidden="true"><g fill="none" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"><path class="v2" d="M196 150 306 372 416 150"/><path class="gat" d="M232 320 280 223" stroke-width="84" stroke-linecap="butt"/><path class="v1" d="M96 150 206 372 316 150"/></g></svg>
+  </button>
+  <div id="zoek" role="search">
+    <svg class="loep" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+    <input id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="Zoek een woord" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="treffers" aria-autocomplete="list" aria-label="Zoek een Nederlands woord">
+    <button id="wis" type="button" aria-label="Zoekveld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+    <ul id="treffers" role="listbox" aria-label="Gevonden woorden" hidden></ul>
+  </div>
+  <button id="meer" class="rond" type="button" aria-label="Over Woordweb en instellingen">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>
+  </button>
+</header>
+<nav id="pad" aria-label="Kruimelpad" hidden>
+  <button id="terug" type="button" aria-label="Terug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+  <ol id="kruimels"></ol>
+</nav>
+
+<div id="legenda" hidden>
+  <h2>Draden</h2><ul id="leg-draden"></ul>
+  <h2>Kleuren</h2><ul id="leg-kleuren"></ul>
+  <p>Hoger in het web is ouder.</p>
+</div>
+<div id="knoppen">
+  <button id="leg-knop" class="rond" type="button" aria-expanded="false" aria-controls="legenda" aria-label="Legenda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7M4 12h2.5M9 12h2.5M4 18c1.2-2 2.3-2 3.5 0s2.3 2 3.5 0M15 6h5M15 12h5M15 18h5"/></svg></button>
+  <button id="midden" class="rond" type="button" aria-label="Web in beeld brengen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="1.6"/></svg></button>
+</div>
+
+<section id="paneel" aria-label="Details">
+  <div id="greep"><button id="hendel" type="button" aria-label="Paneel uitvouwen" aria-expanded="false"><i></i></button><div id="kop" aria-live="polite"></div></div>
+  <div id="inhoud"></div>
+</section>
+
+<dialog id="over" aria-labelledby="over-titel"></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Woordweb heeft JavaScript nodig.</noscript>
+</body>
+</html>
