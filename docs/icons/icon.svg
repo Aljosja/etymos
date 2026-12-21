@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- De W is een dubbele V: twee draden die over en onder elkaar door gaan. -->
+  <rect width="512" height="512" rx="116" fill="#35112B"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M196 152 306 370 416 152" stroke="#F0B72F" stroke-width="54"/>
+    <path d="M233 315 279 224" stroke="#35112B" stroke-width="80" stroke-linecap="butt"/>
+    <path d="M96 152 206 370 316 152" stroke="#F0607A" stroke-width="54"/>
+    <path d="M306 370 416 152" stroke="#35112B" stroke-opacity=".55" stroke-width="5" stroke-dasharray="17 15"/>
+    <path d="M96 152 206 370 316 152" stroke="#35112B" stroke-opacity=".55" stroke-width="5" stroke-dasharray="17 15"/>
+  </g>
+</svg>
