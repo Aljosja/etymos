@@ -93,10 +93,12 @@ export class Web {
     });
 
     // Het pad waarlangs je kwam blijft zichtbaar, zachter; de rest rolt zich op.
-    const path = trail.filter((id) => !seen.has(id) && this.nodes.has(id)).slice(-4);
+    const path = trail.filter((id) => id !== focus.id && this.nodes.has(id)).slice(-4);
     let prev = f;
     for (const id of path.reverse()) {
       const n = this.nodes.get(id);
+      if (seen.has(id)) { prev = n; continue; }
+      if (!this.edges.has(id < prev.id ? id + '|' + prev.id : prev.id + '|' + id)) break; // gezocht, niet aangetikt: geen draad, dus loslaten
       let dx = n.x - prev.x, dy = n.y - prev.y; const d = Math.hypot(dx, dy) || 1, far = prev === f ? 330 : 170;
       if (d < 1.5) { dx = 1; dy = 0.2; }
       Object.assign(n, { active: false, leaving: false, anchor: prev, ax: (dx / d) * far, ay: (dy / d) * far });
@@ -254,6 +256,7 @@ export class Web {
   stepCamera(dt) {
     const c = this.cam;
     if (this.pointers.size && !this.drag) return 10;
+    if (c.follow && this.still) { c.x = c.tx; c.y = c.ty; c.z = c.tz; c.vx = c.vy = c.vz = 0; return 0; }
     if (c.follow) {
       const k = 62, d = 14.5;
       spring(c, 'z', 'vz', c.tz, k, d, dt); spring(c, 'x', 'vx', c.tx, k, d, dt); spring(c, 'y', 'vy', c.ty, k, d, dt);

@@ -167,7 +167,7 @@ function woordPaneel(key, hood, hom) {
   if (rec?.e) h += `<section><h2>Etymologie <small>(Engels)</small></h2><p class="ety" lang="en">${esc(rec.e)}</p></section>`;
   if (hom.length) h += `<section><h2>Zelfde spelling, ander woord</h2>${chips(hom.map((x) => [x.key, x.gloss]))}</section>`;
   if (nl && rec) {
-    const cog = (rec.k || []).map(([, k]) => [k, langName(langOf(k))]);
+    const cog = (rec.k || []).map(([r, k]) => [k, langName(langOf(k)) + (r === 'cog' ? '' : ', ' + REL[r][1])]);
     if (cog.length) h += `<section><h2>Verwant</h2>${chips(cog)}</section>`;
     if (rec.s) h += `<section><h2>Delen een voorouder</h2>${chips(rec.s.map(([i, k]) => [k, 'via ' + wordOf(rec.c[i][1])]))}</section>`;
     if (rec.d) h += `<section><h2>Hiervan gemaakt${rec.dn ? ` <small>(${rec.d.length} van ${rec.dn})</small>` : ''}</h2>${chips(rec.d.map(([, k]) => [k]))}</section>`;
@@ -201,11 +201,11 @@ $('#inhoud').addEventListener('click', (e) => {
   if (b.dataset.key) { paneel.zet('laag'); return ga(b.dataset.key); }
   doe(b.dataset.doe, b);
 });
-async function doe(wat) {
+async function doe(wat, knop) {
   if (wat === 'installeer') return inst.installeer();
   if (wat === 'opnieuw') return toon(current);
   if (wat === 'verras') { try { await begin; ga(await data.resolve(await data.randomWord())); } catch { toast('Dat lukt nu niet. Ben je offline?'); } return; }
-  if (wat === 'alles') { const { rec } = await data.neighbourhood(current, ruimte(current)); const b = document.activeElement.closest('section'); const rows = b.querySelector('h2').textContent.startsWith('Hiervan') ? rec.d : b.querySelector('h2').textContent.startsWith('Tussen') ? rec.d.filter(([, k]) => langOf(k) !== 'nl') : b.querySelector('h2').textContent.startsWith('Verwante') ? rec.k.map((k) => ['', k]) : rec.n || (rec.k || []); const h2 = b.querySelector('h2').outerHTML; b.innerHTML = h2 + chips(rows.map((r) => [r[1]]), 999); return; }
+  if (wat === 'alles') { const { rec } = await data.neighbourhood(current, ruimte(current)); const b = knop.closest('section'); const rows = b.querySelector('h2').textContent.startsWith('Hiervan') ? rec.d : b.querySelector('h2').textContent.startsWith('Tussen') ? rec.d.filter(([, k]) => langOf(k) !== 'nl') : b.querySelector('h2').textContent.startsWith('Verwante') ? rec.k.map((k) => ['', k]) : rec.n || (rec.k || []); const h2 = b.querySelector('h2').outerHTML; b.innerHTML = h2 + chips(rows.map((r) => [r[1]]), 999); return; }
   if (wat === 'deel') {
     const url = location.href, title = `${wordOf(current)} in Woordweb`;
     try { if (navigator.share) await navigator.share({ title, url }); else { await navigator.clipboard.writeText(url); toast('Link gekopieerd.'); } } catch (e) { if (e.name !== 'AbortError') toast('Delen lukte niet. Kopieer het adres uit de adresbalk.'); }
@@ -221,7 +221,7 @@ const paneel = {
     const veilig = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--onder')) || 0;
     this.hoog = Math.min($('#greep').offsetHeight + 14 + veilig, innerHeight * 0.42);
     document.documentElement.style.setProperty('--peek', this.hoog + 'px');
-    web.setInset({ top: 64 + ($('#pad').hidden ? 0 : 44) + ($('#balk').offsetTop - 10), bottom: this.hoog, right: 0, left: 0 });
+    web.setInset({ top: 110 + ($('#balk').offsetTop - 10), bottom: this.hoog, right: 0, left: 0 });
     this.zet(this.open ? 'open' : 'laag');
   },
   zet(stand) {

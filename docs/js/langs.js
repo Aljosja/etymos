@@ -14,11 +14,12 @@ const N = {
   srn: 'Sranantongo', gn: 'Guaraní', tpn: 'Tupinambá', tnq: 'Taíno', nah: 'Nahuatl', nci: 'Klassiek Nahuatl', qu: 'Quechua', arw: 'Arowaks', car: 'Karaïbisch', srm: 'Saramaccaans', djk: 'Aukaans', jam: 'Jamaicaans', ht: 'Haïtiaans', ik: 'Inupiak', iu: 'Inuktitut', kl: 'Groenlands', alg: 'Algonkisch',
   ja: 'Japans', zh: 'Chinees', cmn: 'Mandarijn', yue: 'Kantonees', nan: 'Min Nan', 'nan-hbl': 'Hokkien', ltc: 'Middelchinees', och: 'Oudchinees', ko: 'Koreaans', vi: 'Vietnamees', th: 'Thai', km: 'Khmer', lo: 'Laotiaans', my: 'Birmaans', bo: 'Tibetaans', ta: 'Tamil', te: 'Telugu', ml: 'Malayalam', kn: 'Kannada', 'dra-pro': 'Oerdravidisch',
   sw: 'Swahili', zu: 'Zoeloe', xh: 'Xhosa', st: 'Zuid-Sotho', tn: 'Tswana', kg: 'Kongo', naq: 'Khoekhoe', yo: 'Yoruba', ig: 'Igbo', tw: 'Twi', wo: 'Wolof', ln: 'Lingala',
+  'roa-oit': 'Oud-Italiaans', tpw: 'Oudtupi', rif: 'Tarifit', xaa: 'Andalusisch-Arabisch', hns: 'Sarnami', 'pra-sau': 'Prakrit', 'alg-pro': 'Oeralgonkisch', 'poz-pro': 'Oermaleis-Polynesisch', 'map-pro': 'Oeraustronesisch', 'bnt-pro': 'Oerbantoe', 'poz-mly-pro': 'Oermaleis', pdc: 'Pennsylvania-Duits', hrx: 'Hunsrik', hak: 'Hakka', yol: 'Yola', ee: 'Ewe', 'gmq-gut': 'Gotlands', jvn: 'Surinaams-Javaans', mh: 'Marshallees', lad: 'Ladino', olt: 'Oudlitouws', 'gmw-jdt': 'Jersey-Nederlands', 'gme-cgo': 'Krimgotisch', 'itc-ala': 'Archaïsch Latijn', 'tup-gua-pro': 'Oertupi-Guaraní',
   mul: 'internationaal', und: 'onbekende taal', eo: 'Esperanto', vo: 'Volapük', qfa: 'substraat', 'qfa-sub': 'substraattaal', 'qsb-grc': 'Voorgrieks', 'qfa-sub-grc': 'Voorgrieks', 'art': 'kunsttaal'
 };
 const set = (s) => new Set(s.split(' '));
 const OUDNL = set('dum odt frk');
-const GEM = set('af li vls zea nds brc skw gos drt twd act sdz vel stl en enm ang sco de gmh goh gml osx lb fy ofs stq frr yi got non is fo da sv nb nn no gsw bar pdt ksh gmq gmw gem osv pfl cim vmf lng xvn nrn jam');
+const GEM = set('af li vls zea nds brc skw gos drt twd act sdz vel stl en enm ang sco de gmh goh gml osx lb fy ofs stq frr yi got non is fo da sv nb nn no gsw bar pdt ksh gmq gmw gem osv pdc hrx yol ovd wym mhn swg pfl cim vmf lng xvn nrn jam');
 const ROM = set('la itc-ola fr frm fro it es pt ca oc pro ro gl osp roa-opt roa wa pcd nrf frp vec lmo pms lij nap sc fur rm rup ast itc-pro mxi scn');
 let extra = {};
 export const setExtraNames = (x) => { extra = x || {}; };
@@ -43,7 +44,7 @@ export function groupOf(l) {
 export const REL = {
   inh: ['inh', 'overgeërfd'], bor: ['bor', 'ontleend'], lbor: ['bor', 'geleerde ontlening'], cal: ['bor', 'leenvertaling'], sl: ['bor', 'leenbetekenis'],
   der: ['der', 'afgeleid van'], root: ['der', 'wortel'], aff: ['der', 'afleiding met voor- of achtervoegsel'], back: ['der', 'terugvorming'], clip: ['der', 'verkorting'], lst: ['der', 'afleiding of samenstelling'], alt: ['der', 'andere spelling'],
-  comp: ['comp', 'samenstelling'], blend: ['comp', 'samentrekking'], cog: ['cog', 'verwant'], dbl: ['cog', 'doublet'], sib: ['cog', 'zelfde voorouder']
+  comp: ['comp', 'samenstelling'], blend: ['comp', 'samentrekking'], cog: ['cog', 'verwant'], dbl: ['cog', 'doublet'], inf: ['cog', 'beïnvloed door'], sib: ['cog', 'zelfde voorouder']
 };
 export const THREADS = [['inh', 'Overgeërfd', 'van moeder op dochter'], ['bor', 'Ontleend', 'uit een andere taal'], ['der', 'Afgeleid', 'gevormd uit of teruggaand op'], ['comp', 'Samenstelling', 'woord plus woord'], ['cog', 'Verwant', 'familie, geen voorouder']];
 export const POS = { noun: 'zelfstandig naamwoord', verb: 'werkwoord', adj: 'bijvoeglijk naamwoord', adv: 'bijwoord', name: 'eigennaam', prep: 'voorzetsel', pron: 'voornaamwoord', conj: 'voegwoord', num: 'telwoord', intj: 'tussenwerpsel', det: 'bepaler', article: 'lidwoord', prefix: 'voorvoegsel', suffix: 'achtervoegsel', particle: 'partikel', phrase: 'uitdrukking', proverb: 'spreekwoord', prep_phrase: 'voorzetselgroep', contraction: 'samentrekking', interfix: 'tussenvoegsel', symbol: 'symbool', character: 'letter', abbrev: 'afkorting', postp: 'achterzetsel', circumfix: 'omvoegsel', affix: 'affix' };

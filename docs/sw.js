@@ -3,7 +3,7 @@
      dus elke wijziging geeft een nieuwe cache; de app biedt dan "Vernieuwen" aan.
    - Woorddata: opgeslagen zodra je ze bekijkt. De data heeft een eigen versie (?v=...); oude versies worden opgeruimd.
    Caches zijn gedeeld met andere apps op hetzelfde adres: raak alleen namen aan die met 'woordweb-' beginnen. */
-const VERSIE = '281afc4815';
+const VERSIE = '51388ebf8f';
 const SHELL = 'woordweb-shell-' + VERSIE;
 const DATA = 'woordweb-data';
 const FILES = ['./', 'css/app.css', 'js/app.js', 'js/web.js', 'js/data.js', 'js/langs.js', 'js/installeren.js', 'manifest.webmanifest', 'data/meta.json',

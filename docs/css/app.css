@@ -68,7 +68,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 @keyframes val{from{opacity:0;transform:scaleY(.86) translateY(-8px)}}
 
 /* ---- kruimelpad ---- */
-#pad{position:absolute;z-index:4;top:calc(var(--top) + 66px);left:max(12px,env(safe-area-inset-left));right:0;display:flex;align-items:center;pointer-events:none}
+#pad{position:absolute;z-index:4;top:calc(var(--top) + 66px);left:max(12px,env(safe-area-inset-left));right:120px;display:flex;align-items:center;pointer-events:none}
 #terug{pointer-events:auto;flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--accent)}
 #terug svg{width:26px;height:26px;stroke-width:2.6}
 #kruimels{pointer-events:auto;list-style:none;padding:0 12px 0 0;display:flex;overflow-x:auto;scrollbar-width:none;overscroll-behavior:contain;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
@@ -79,8 +79,9 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 #kruimels [aria-current]{color:var(--inkt);font-weight:700}
 
 /* ---- knoppen en legenda ---- */
-#knoppen{position:absolute;z-index:3;right:max(12px,env(safe-area-inset-right));bottom:calc(var(--peek,150px) + 14px);display:grid;gap:10px}
-#legenda{position:absolute;z-index:4;right:max(70px,calc(env(safe-area-inset-right) + 58px));bottom:calc(var(--peek,150px) + 14px);width:min(270px,calc(100vw - 84px));max-height:calc(100dvh - var(--peek,150px) - 150px);overflow:auto;background:var(--vlak);border-radius:20px;box-shadow:var(--schaduw);padding:14px 16px;font-size:14px;line-height:1.35;transform-origin:100% 100%;animation:plop .3s cubic-bezier(.2,1.5,.4,1)}
+#knoppen{position:absolute;z-index:3;right:max(12px,env(safe-area-inset-right));top:calc(var(--top) + 66px);display:flex;gap:8px}
+#knoppen .rond{height:44px}
+#legenda{position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right));top:calc(var(--top) + 118px);width:min(270px,calc(100vw - 24px));max-height:calc(100dvh - var(--peek,150px) - 130px);overflow:auto;background:var(--vlak);border-radius:20px;box-shadow:var(--schaduw);padding:14px 16px;font-size:14px;line-height:1.35;transform-origin:80% 0;animation:plop .3s cubic-bezier(.2,1.5,.4,1)}
 @keyframes plop{from{opacity:0;transform:scale(.8)}}
 #legenda h2{font-size:14px;font-weight:700;margin-bottom:6px}
 #legenda ul{list-style:none;padding:0;margin-bottom:12px;display:grid;gap:6px}
@@ -164,8 +165,8 @@ dialog p{margin-top:6px}
   #greep{padding-top:22px;cursor:default;touch-action:auto}
   #balk{right:430px}
   #pad{right:430px}
-  #knoppen{right:430px;bottom:20px}
-  #legenda{right:488px;bottom:20px;max-height:calc(100dvh - 140px)}
+  #knoppen{right:430px;top:auto;bottom:20px;flex-direction:column}
+  #legenda{right:488px;top:auto;bottom:20px;transform-origin:100% 100%;max-height:calc(100dvh - 140px)}
 }
 @media (max-height:480px) and (max-width:899px){#paneel{height:88dvh}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}}
