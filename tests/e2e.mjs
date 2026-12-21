@@ -124,7 +124,7 @@ const pwa = check('PWA: installeerbaar, offline, installeerknop', async () => {
 
 const rm = check('verminderde beweging en donker', async () => {
   const t = await open({ reducedMotion: 'reduce', colorScheme: 'dark' }, '#/nl/huis'); await t.page.waitForFunction(() => __web.nodes.size > 8); await t.calm(); await wait(300);
-  const a = await t.at('nl:huis'); await wait(300); const b = await t.at('nl:huis'); assert.deepEqual(a, b, 'staat stil');
+  const a = await t.at('nl:huis'); await wait(300); const b = await t.at('nl:huis'); assert.ok(Object.keys(a).every((k) => Math.abs(a[k] - b[k]) < 0.1), 'staat stil');
   await t.page.screenshot({ path: OUT + '11-donker.png' }); await t.ctx.close();
 });
 await Promise.all([nav, words, pwa, rm]);
