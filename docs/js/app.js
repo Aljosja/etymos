@@ -126,7 +126,7 @@ async function toon(key) {
   } catch (err) {
     if (mine !== token) return;
     console.warn(err);
-    kopVan(key, null);
+    kopVan(key, null, `<span>${navigator.onLine ? 'laden lukt nu niet' : 'offline, nog niet eerder bekeken'}</span>`);
     $('#inhoud').innerHTML = `<section class="leeg-staat nieuw"><b>${navigator.onLine ? 'Deze draad laadt nu niet' : 'Je bent offline'}</b><p>${navigator.onLine ? 'Er ging iets mis bij het ophalen van dit deel van het web.' : 'Dit deel van het web heb je nog niet eerder bekeken. Woorden die je al bezocht, werken wel.'}</p></section><section class="rij"><button type="button" class="knop" data-doe="opnieuw">Probeer opnieuw</button></section>`;
     paneel.meet();
   } finally { clearTimeout(wacht); }
@@ -156,7 +156,7 @@ const wikiPagina = (key) => {
 
 function woordPaneel(key, hood, hom) {
   const { rec } = hood, l = langOf(key), nl = l === 'nl';
-  kopVan(key, rec);
+  kopVan(key, rec, nl && !rec?.e && !rec?.c && !rec?.v && !rec?.a ? '<span>herkomst onbekend</span>' : '');
   let h = '';
   const trede = (rel, k, gloss, tr) => { const v = langOf(k) !== 'nl'; return `<li class="${REL[rel]?.[0]}" style="--k:var(--${groupOf(langOf(k))})"><button type="button" data-key="${esc(k)}">${v ? `<em>${esc(wordOf(k))}</em>` : `<strong>${esc(label(k))}</strong>`}${tr ? ` <small class="vreemd">${esc(tr)}</small>` : ''}<span>${esc(langName(langOf(k)))}, ${REL[rel]?.[1] || ''}${gloss ? ` · <i lang="en">${esc(gloss)}</i>` : ''}</span></button></li>`; };
   const ups = hood.items.filter((i) => i.zone === 'up');

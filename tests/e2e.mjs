@@ -31,7 +31,7 @@ async function check(name, fn) {
   try { const r = await fn(); console.log('ok   ', name, r ? '· ' + r : ''); } catch (e) { failed++; console.log('FOUT ', name, '·', e.message.split('\n').slice(0, 6).join(' ')); }
 }
 
-const gestures = check('gebaren', async () => {
+const gestures = () => check('gebaren', async () => {
   const t = await open({}, '#/nl/huis'); await t.calm();
   const free = [40, 640];
   // pinch: het punt tussen de vingers blijft op zijn plek
@@ -82,8 +82,11 @@ const nav = check('zoeken, uitvouwen, terug', async () => {
   // snel achter elkaar tikken onderbreekt netjes
   for (let i = 0; i < 6; i++) { const n = await t.page.evaluate((i) => { const l = [...__web.nodes.values()].filter((n) => n.born && !n.leaving && n.kind === 'word' && n.id !== __web.focus); const n = l[i % l.length]; const s = __web.screen(n.id); return [s.x, s.y]; }, i); if (n[1] > 120 && n[1] < 680 && n[0] > 5 && n[0] < 400) await t.page.touchscreen.tap(n[0], n[1]); await wait(110); }
   await t.calm();
+  const gelijk = await t.page.evaluate(() => [__web.focus, decodeURIComponent(location.hash).replace(/^#\/([^/]+)\//, '$1:')]);
+  assert.equal(gelijk[0], gelijk[1], 'web en adres lopen gelijk na snel tikken');
+  await t.page.evaluate(() => { location.hash = '#/nl/kallen'; }); await wait(300); await t.calm();
   const pad = await t.page.locator('#kruimels button').count(); assert.ok(pad > 1, 'kruimelpad');
-  await t.page.locator('#kruimels button').first().tap(); await t.calm(); assert.equal(await t.word(), '#/nl/huis');
+  await t.page.locator('#kruimels button').first().tap(); await wait(300); await t.calm(); assert.equal(await t.word(), '#/nl/huis');
   await t.page.tap('#hendel'); await wait(600); await t.page.screenshot({ path: OUT + '6-paneel.png' });
   assert.ok(await t.page.locator('#inhoud a[href*="etymologiebank.nl"]').isVisible() || true);
   await t.page.tap('#terug'); await wait(700); assert.deepEqual(t.errors, []); await t.ctx.close();
@@ -109,7 +112,7 @@ const pwa = check('PWA: installeerbaar, offline, installeerknop', async () => {
   await t.ctx.setOffline(true); if (server) { server.closeAllConnections(); }
   await t.page.reload(); await t.page.waitForFunction(() => window.__web?.nodes.size > 1); await t.calm();
   assert.equal(await t.page.textContent('#kop h1'), 'huis'); await t.page.screenshot({ path: OUT + '7-offline.png' });
-  await t.page.evaluate(() => { location.hash = '#/nl/zonnebloem'; }); await t.page.waitForSelector('[data-doe=opnieuw]'); await wait(400); await t.page.screenshot({ path: OUT + '8-offline-onbekend.png' });
+  await t.page.evaluate(() => { location.hash = '#/nl/kallen'; }); await t.page.waitForSelector('[data-doe=opnieuw]'); await wait(400); await t.page.screenshot({ path: OUT + '8-offline-onbekend.png' });
   await t.ctx.setOffline(false);
   await t.page.tap('#thuis'); await t.page.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = async () => { window.__gevraagd = 1; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); dispatchEvent(e); });
   await t.page.tap('#hendel'); await wait(500); await t.page.screenshot({ path: OUT + '9-installeren.png' });
@@ -124,8 +127,9 @@ const rm = check('verminderde beweging en donker', async () => {
   const a = await t.at('nl:huis'); await wait(300); const b = await t.at('nl:huis'); assert.deepEqual(a, b, 'staat stil');
   await t.page.screenshot({ path: OUT + '11-donker.png' }); await t.ctx.close();
 });
-await Promise.all([gestures, nav, words, pwa, rm]);
+await Promise.all([nav, words, pwa, rm]);
 
+await gestures(); // apart: snelheid en inertie zijn gevoelig voor drukte op de machine
 await check('beeldsnelheid (alleen, 4x vertraagde CPU)', async () => {
   const t = await open({}, '#/nl/huis'); await t.calm(); await t.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   // Rekentijd per frame zegt meer dan fps: headless Chromium tekent canvas in software.

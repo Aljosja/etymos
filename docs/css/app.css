@@ -31,7 +31,7 @@
 
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--grond);color:var(--inkt);font:400 16px/1.5 var(--ui);-webkit-text-size-adjust:100%}
+html,body{height:100%;overflow:hidden;overflow:clip;overscroll-behavior:none;background:var(--grond);color:var(--inkt);font:400 16px/1.5 var(--ui);-webkit-text-size-adjust:100%}
 body{position:fixed;inset:0;touch-action:manipulation}
 button,input{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
