@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { schoon, lees, verdeel, samen } from '../scripts/definities.mjs';
 import { parseEtymology, cleanTerm, normKey, fold } from '../scripts/etymology.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -51,4 +52,30 @@ test('volledige build', () => {
   assert.ok(w.kek && !w.kek.c, 'woord zonder herkomst blijft bestaan');
   assert.equal(meta.stats.homographs, 1);
   fs.rmSync(out, { recursive: true });
+});
+
+test('Nederlandse betekenis opschonen', () => {
+  assert.equal(schoon('toilet [1,2], wc', 'plee'), 'toilet, wc');
+  assert.equal(schoon('beroep [1]', 'vak'), 'beroep');
+  assert.equal(schoon('spuitstuk met kraan, als onderdeel van [1]', 'douche'), '', 'zin loopt niet zonder het nummer');
+  assert.equal(schoon(': verkruimelen', 'kruimen'), 'verkruimelen');
+  assert.equal(schoon('~ met: iets dragend rondlopen', 'zeulen'), 'zeulen met: iets dragend rondlopen');
+  assert.equal(schoon('meervoud van het zelfstandig naamwoord kus', 'kussen'), '');
+  assert.equal(schoon('#:▸ citaat', 'x'), '');
+});
+test('Nederlandse betekenis bij het juiste homoniem', () => {
+  const meter = lees({ word: 'meter', pos: 'noun', senses: [{ glosses: ['de SI-basiseenheid van lengte'] }, { glosses: ['iemand die metingen verricht'] }, { glosses: ['een doopmoeder'] }],
+    translations: [{ lang_code: 'en', word: 'metre', sense_index: 1 }, { lang_code: 'en', word: 'measurer', sense_index: 2 }] });
+  const k = [{ key: 'a', pos: [['noun', ['measurer (person who measures something)']]] }, { key: 'b', pos: [['noun', ['meter, metre (unit of distance)']]] }, { key: 'c', pos: [['noun', ['godmother']]] }];
+  assert.deepEqual([...verdeel(k, [meter])], [['b', [['noun', ['de SI-basiseenheid van lengte']]]], ['a', [['noun', ['iemand die metingen verricht']]]]]);
+  assert.equal(lees({ word: 'huis', pos: 'verb', senses: [{ glosses: ['gebiedende wijs van huizen'], tags: ['form-of'] }] }), null);
+});
+test('Engels blijft alleen waar Nederlands ontbreekt', () => {
+  assert.deepEqual(samen([['adj', ['awake']], ['adv', ['awakely']]], [['adj', ['niet in slaap']]], 4), [['adj', ['niet in slaap']], ['adv', ['awakely'], 1]]);
+  assert.deepEqual(samen([['noun', ['window']]], undefined, 4), [['noun', ['window'], 1]]);
+});
+test('omschrijving bij een vertaling gaat voor het nummer', () => {
+  const pier = lees({ word: 'pier', pos: 'noun', senses: [{ glosses: ['een in zee uitstekende brug'] }, { glosses: ['overdekte loopbrug op een luchthaven'] }],
+    translations: [{ lang_code: 'en', word: 'earthworm', sense: 'een regenworm', sense_index: 1 }, { lang_code: 'en', word: 'pier', sense: 'een in zee uitstekende brug', sense_index: 2 }, { lang_code: 'en', word: 'pier', sense: 'overdekte loopbrug op luchthaven', sense_index: 3 }] });
+  assert.ok(pier.items[0].en.includes('pier')); assert.deepEqual(pier.items[1].en, []);
 });

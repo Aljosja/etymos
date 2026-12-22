@@ -136,14 +136,18 @@ const taalLabel = (l) => { const g = groupOf(l); return `<span class="taal" styl
 const chip = (key, small = '') => { const nl = langOf(key) === 'nl'; return `<li><button type="button" class="chip${nl ? '' : ' vreemd'}" data-key="${esc(key)}"><i style="--k:var(--${groupOf(langOf(key))})"></i>${esc(label(key))}${small ? `<small>${esc(small)}</small>` : ''}</button></li>`; };
 const chips = (rows, max = 24) => `<ul class="chips">${rows.slice(0, max).map(([k, s]) => chip(k, s)).join('')}</ul>${rows.length > max ? `<p style="margin-top:10px"><button type="button" class="knop licht" data-doe="alles">Toon alle ${rows.length}</button></p>` : ''}`;
 
+const ENGELS = '<small class="engels" lang="nl">Engels</small> ';
 function kopVan(key, rec, extra = '') {
   const l = langOf(key), h = homOf(key);
   const soort = l === 'nl' && rec ? [...new Set(rec.p.map(([p]) => POS[p] || p))].slice(0, 3).join(', ') : '';
-  const kort = !rec ? '' : l === 'nl' ? rec.p.flatMap(([, g]) => g).slice(0, 2).join('; ') : rec.g || '';
-  $('#kop').innerHTML = `<h1 class="${l === 'nl' ? '' : 'vreemd'}">${esc(wordOf(key))}${h ? `<sup>${h}</sup>` : ''}</h1><div class="regel">${taalLabel(l)}${rec?.t ? `<span class="vreemd">${esc(rec.t)}</span>` : ''}${soort ? `<span>${esc(soort)}</span>` : ''}${extra}</div>${kort ? `<p class="kort" lang="en">${esc(kort)}</p>` : ''}`;
+  const eerste = l === 'nl' && rec?.p.find(([, g]) => g.length), engels = l !== 'nl' || eerste?.[2]; // een 1 achter de betekenissen: Engels
+  let kort = !rec ? '' : l === 'nl' ? eerste?.[1][0] || '' : rec.g || '';
+  if (l === 'nl' && eerste?.[1][1] && kort.length + eerste[1][1].length < 90) kort += '; ' + eerste[1][1];
+  $('#kop').innerHTML = `<h1 class="${l === 'nl' ? '' : 'vreemd'}">${esc(wordOf(key))}${h ? `<sup>${h}</sup>` : ''}</h1><div class="regel">${taalLabel(l)}${rec?.t ? `<span class="vreemd">${esc(rec.t)}</span>` : ''}${soort ? `<span>${esc(soort)}</span>` : ''}${extra}</div>${kort ? `<p class="kort"${engels ? ' lang="en"' : ''}>${engels ? ENGELS : ''}${esc(kort)}</p>` : ''}`;
   $('#paneel').setAttribute('aria-label', 'Details van ' + wordOf(key));
   paneel.meet();
 }
+const nlPagina = (w) => `https://nl.wiktionary.org/wiki/${encodeURIComponent(w)}`;
 const wikiPagina = (key) => {
   const l = langOf(key), w = wordOf(key), en = meta?.langs[l] || '';
   if (l === 'nl') return `https://en.wiktionary.org/wiki/${encodeURIComponent(w)}#Dutch`;
@@ -160,7 +164,7 @@ function woordPaneel(key, hood, hom) {
   let h = '';
   const trede = (rel, k, gloss, tr) => { const v = langOf(k) !== 'nl'; return `<li class="${REL[rel]?.[0]}" style="--k:var(--${groupOf(langOf(k))})"><button type="button" data-key="${esc(k)}">${v ? `<em>${esc(wordOf(k))}</em>` : `<strong>${esc(label(k))}</strong>`}${tr ? ` <small class="vreemd">${esc(tr)}</small>` : ''}<span>${esc(langName(langOf(k)))}, ${REL[rel]?.[1] || ''}${gloss ? ` · <i lang="en">${esc(gloss)}</i>` : ''}</span></button></li>`; };
   const ups = hood.items.filter((i) => i.zone === 'up');
-  if (rec && nl && rec.p.some(([, g]) => g.length) && (rec.p.length > 1 || rec.p[0][1].length > 1)) h += `<section><h2>Betekenis</h2>${rec.p.map(([p, g]) => `<p class="soort">${esc(POS[p] || p)}</p><ol class="bet" lang="en">${g.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`).join('')}</section>`;
+  if (rec && nl && rec.p.some(([, g]) => g.length) && (rec.p.length > 1 || rec.p[0][1].length > 1 || rec.p[0][1][0].length > 70)) h += `<section><h2>Betekenis</h2>${rec.p.map(([p, g, en]) => `<p class="soort">${esc(POS[p] || p)}${en ? ' ' + ENGELS : ''}</p><ol class="bet"${en ? ' lang="en"' : ''}>${g.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`).join('')}</section>`;
   if (ups.length) h += `<section><h2>${nl ? 'Herkomst' : 'Gaat terug op'}</h2><ol class="ladder">${ups.map((i) => trede(i.rel, i.key, i.gloss, i.tr)).join('')}</ol></section>`;
   else if (nl && !rec?.e) h += `<section class="leeg-staat"><b>Hier houdt de draad op</b><p>${rec ? 'Wiktionary beschrijft de herkomst van dit woord nog niet.' : 'Dit woord heeft geen eigen pagina in de Nederlandse woordenlijst van Wiktionary.'} Bij de Etymologiebank vind je misschien meer.</p></section>`;
   else if (!nl) h += `<section class="leeg-staat"><b>Verder terug gaat deze draad niet</b><p>In de herkomst van Nederlandse woorden staat geen oudere vorm van dit woord genoemd.</p></section>`;
@@ -177,9 +181,9 @@ function woordPaneel(key, hood, hom) {
     if (via.length) h += `<section><h2>Tussenstappen</h2>${chips(via.map(([, k]) => [k, langName(langOf(k))]))}</section>`;
     if (rec.k) h += `<section><h2>Verwante Nederlandse woorden</h2>${chips(rec.k.map((k) => [k]))}</section>`;
   }
-  const w = wordOf(key);
-  h += `<section><h2>Meer lezen</h2><div class="rij"><a class="knop licht" target="_blank" rel="noopener" href="${esc(wikiPagina(key))}">Wiktionary</a>${nl ? `<a class="knop licht" target="_blank" rel="noopener" href="https://etymologiebank.nl/trefwoord/${encodeURIComponent(w.toLowerCase())}">Etymologiebank</a>` : ''}<button type="button" class="knop licht" data-doe="deel">Deel dit woord</button></div></section>`;
-  h += `<p class="bron">Bron: <a target="_blank" rel="noopener" href="${esc(wikiPagina(key))}">Wiktionary contributors</a>, via <a target="_blank" rel="noopener" href="https://kaikki.org/dictionary/Dutch/">Kaikki.org/wiktextract</a>. Licentie: <a target="_blank" rel="noopener license" href="https://creativecommons.org/licenses/by-sa/4.0/deed.nl">CC BY-SA 4.0</a>. Bewerkt voor Woordweb.</p>`;
+  const w = wordOf(key), nlDef = nl && rec?.p.some((x) => !x[2]); // betekenis uit de Nederlandstalige Wiktionary
+  h += `<section><h2>Meer lezen</h2><div class="rij"><a class="knop licht" target="_blank" rel="noopener" href="${esc(wikiPagina(key))}">Wiktionary</a>${nlDef ? `<a class="knop licht" target="_blank" rel="noopener" href="${esc(nlPagina(w))}">WikiWoordenboek</a>` : ''}${nl ? `<a class="knop licht" target="_blank" rel="noopener" href="https://etymologiebank.nl/trefwoord/${encodeURIComponent(w.toLowerCase())}">Etymologiebank</a>` : ''}<button type="button" class="knop licht" data-doe="deel">Deel dit woord</button></div></section>`;
+  h += `<p class="bron">Bron: <a target="_blank" rel="noopener" href="${esc(wikiPagina(key))}">Wiktionary contributors</a>${nlDef ? ` (herkomst) en <a target="_blank" rel="noopener" href="${esc(nlPagina(w))}">WikiWoordenboek</a> (betekenis)` : ''}, via <a target="_blank" rel="noopener" href="https://kaikki.org/dictionary/rawdata.html">Kaikki.org/wiktextract</a>. Licentie: <a target="_blank" rel="noopener license" href="https://creativecommons.org/licenses/by-sa/4.0/deed.nl">CC BY-SA 4.0</a>. Bewerkt voor Woordweb.</p>`;
   const el = $('#inhoud'); el.innerHTML = h; el.scrollTop = 0;
   el.classList.remove('nieuw'); void el.offsetWidth; el.classList.add('nieuw');
 }
@@ -317,8 +321,8 @@ function over() {
 <h1 id="over-titel">Over Woordweb</h1><p><i>Tekst</i> en <i>textiel</i> komen allebei van het Latijnse <i>texere</i>, weven. Daarom is dit web een weefsel: de steek van de draad toont de relatie, de kleur van het label de taal.</p>
 ${inst.melding()}
 <h2>Weergave</h2><div class="keuze" role="group" aria-label="Weergave">${[['systeem', 'Systeem'], ['licht', 'Licht'], ['donker', 'Donker']].map(([k, n]) => `<button type="button" data-thema="${k}" aria-pressed="${k === t}">${n}</button>`).join('')}</div>
-<h2>Bron en licentie</h2><p>Alle woordgegevens zijn van <a target="_blank" rel="noopener" href="https://en.wiktionary.org/wiki/Category:Dutch_lemmas">Wiktionary contributors</a>, via <a target="_blank" rel="noopener" href="https://kaikki.org/dictionary/Dutch/">Kaikki.org/wiktextract</a>, en vallen onder <a target="_blank" rel="noopener license" href="https://creativecommons.org/licenses/by-sa/4.0/deed.nl">CC BY-SA 4.0</a>. Ze zijn hier omgezet naar een web; die bewerking valt onder dezelfde licentie. De bron is de Engelstalige Wiktionary, dus betekenissen en toelichtingen zijn in het Engels.</p>
-${s ? `<h2>In cijfers</h2><dl class="cijfers"><dt>Nederlandse woorden</dt><dd>${f(s.words)}</dd><dt>Met herkomst</dt><dd>${f(s.withOrigin)}</dd><dt>Woorden uit andere talen</dt><dd>${f(s.foreign)}</dd><dt>Talen</dt><dd>${f(s.languages)}</dd><dt>Gemiddelde ketendiepte</dt><dd>${f(s.avgDepth)}</dd></dl>` : ''}`;
+<h2>Bron en licentie</h2><p>Alle woordgegevens zijn van <a target="_blank" rel="noopener" href="https://en.wiktionary.org/wiki/Category:Dutch_lemmas">Wiktionary contributors</a>, via <a target="_blank" rel="noopener" href="https://kaikki.org/dictionary/Dutch/">Kaikki.org/wiktextract</a>, en vallen onder <a target="_blank" rel="noopener license" href="https://creativecommons.org/licenses/by-sa/4.0/deed.nl">CC BY-SA 4.0</a>. Ze zijn hier omgezet naar een web; die bewerking valt onder dezelfde licentie. De herkomst en de toelichting daarbij komen uit de Engelstalige Wiktionary. De betekenissen komen uit de Nederlandstalige, <a target="_blank" rel="noopener" href="https://nl.wiktionary.org/">WikiWoordenboek</a>. Staat een woord daar niet in, dan zie je de Engelse betekenis met het label Engels.</p>
+${s ? `<h2>In cijfers</h2><dl class="cijfers"><dt>Nederlandse woorden</dt><dd>${f(s.words)}</dd>${s.dutchGloss ? `<dt>Met Nederlandse betekenis</dt><dd>${f(s.dutchGloss)}</dd>` : ''}<dt>Met herkomst</dt><dd>${f(s.withOrigin)}</dd><dt>Woorden uit andere talen</dt><dd>${f(s.foreign)}</dd><dt>Talen</dt><dd>${f(s.languages)}</dd><dt>Gemiddelde ketendiepte</dt><dd>${f(s.avgDepth)}</dd></dl>` : ''}`;
   if (!d.open) d.showModal();
 }
 $('#meer').addEventListener('click', over);

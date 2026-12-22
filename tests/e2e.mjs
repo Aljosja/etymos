@@ -92,6 +92,14 @@ const nav = check('zoeken, uitvouwen, terug', async () => {
   await t.page.tap('#terug'); await wait(700); assert.deepEqual(t.errors, []); await t.ctx.close();
 });
 
+const defs = check('Nederlandse betekenis, anders Engels met label', async () => {
+  const t = await open({}, '#/nl/huis');
+  assert.match(await t.page.textContent('#kop .kort'), /gebouw bestemd om in te wonen/);
+  assert.equal(await t.page.locator('#kop .engels').count(), 0);
+  await t.page.goto(URL_ + '#/nl/meter~3'); await t.page.waitForFunction(() => /godmother/.test(document.querySelector('#kop .kort')?.textContent));
+  assert.equal(await t.page.textContent('#kop .engels'), 'Engels'); assert.equal(await t.page.getAttribute('#kop .kort', 'lang'), 'en');
+  assert.deepEqual(t.errors, []); await t.ctx.close();
+});
 const words = check('testwoorden', async () => {
   const list = (process.env.WORDS || 'huis,vrede,koning,kallen,bon,uniform,verdienen,meter').split(',');
   const t = await open({}, '#/nl/' + list[0]); const out = [];

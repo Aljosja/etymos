@@ -13,13 +13,18 @@ iPhone: **Deel**, dan **Zet op beginscherm**. Bekeken woorden werken daarna ook 
 
 De woordgegevens komen uit de Engelstalige Wiktionary, via de ruwe wiktextract-export
 van [Kaikki.org](https://kaikki.org/dictionary/rawdata.html). Het losse bestand voor Dutch is daar afgeschreven, dus het
-script haalt de Nederlandse woorden uit de complete export. Betekenissen en toelichtingen zijn daarom Engels.
+script haalt de Nederlandse woorden uit de complete export. De toelichting bij de herkomst is daarom Engels.
+
+De betekenissen komen waar mogelijk uit de Nederlandstalige Wiktionary (WikiWoordenboek), ook via Kaikki.org. Heeft een
+woord daar geen betekenis, dan blijft de Engelse staan, met een label. Bij gelijke spelling (`meter~1`, `meter~2`)
+koppelt `scripts/definities.mjs` op woordsoort en Engelse vertaling; bij twijfel blijft het Engels.
 
 <!-- cijfers -->
 | | |
 |---|---|
 | Nederlandse woorden | 72.080 |
 | waarvan spellingen met meer dan één herkomst | 1.510 |
+| met Nederlandse betekenis (de rest Engels) | 43.886 (61%) |
 | met herkomst (tekst of keten) | 59.616 (83%) |
 | met klikbare herkomstketen | 50.398 (70%) |
 | gemiddelde ketendiepte | 1,3 |
@@ -27,16 +32,16 @@ script haalt de Nederlandse woorden uit de complete export. Betekenissen en toel
 | diepste keten | 10 (check) |
 | woorden uit andere talen | 41.029 |
 | talen | 308 |
-| omvang | 1177 bestanden, 22,6 MB, grootste 280 kB |
+| omvang | 1391 bestanden, 24,5 MB, grootste 281 kB |
 
-Bronbestand: `https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz`, versie van Fri, 30 Oct 2026 20:48:24 GMT.
+Bronbestanden: `https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz`, versie van Fri, 30 Oct 2026 20:48:24 GMT, en `https://kaikki.org/dictionary/downloads/nl/nl-extract.jsonl.gz`, versie van Fri, 30 Oct 2026 20:49:09 GMT.
 <!-- /cijfers -->
 
 Opnieuw bouwen (Node 22 of hoger, geen dependencies):
 
 ```sh
-npm run data                          # downloadt de actuele export (ca. 3 GB) naar raw/ en vult docs/data
-npm run data -- --in pad/naar.jsonl   # of met een lokaal bestand
+npm run data                          # downloadt de actuele export (ca. 3 GB) en vult docs/data
+npm run data -- --in pad/naar.jsonl   # of met een lokaal bestand (--nl voor de Nederlandstalige export)
 npm run stamp                         # nieuwe versie voor de service worker
 ```
 
